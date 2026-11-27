@@ -1,0 +1,15 @@
+[package]
+name = "cachepass-envelope"
+version = "0.1.0"
+edition = "2024"
+description = "Structural validation of CachePass encrypted envelopes and KDF parameters (no decryption)"
+license = "AGPL-3.0-only"
+publish = false
+
+[dependencies]
+
+[dev-dependencies]
+hex = "0.4.3"
+
+[lints]
+workspace = true

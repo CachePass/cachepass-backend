@@ -1,0 +1,62 @@
+[workspace]
+members = [".", "crates/cachepass-envelope"]
+resolver = "3"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+dbg_macro = "deny"
+todo = "deny"
+
+[package]
+name = "cachepass-backend"
+version = "0.1.0"
+edition = "2024"
+description = "CachePass API server: authentication, sessions and zero-knowledge encrypted vault storage"
+license = "AGPL-3.0-only"
+publish = false
+default-run = "cachepass-backend"
+
+[lints]
+workspace = true
+
+[dependencies]
+argon2 = "0.6.0"
+axum = { version = "0.8.9", features = ["macros"] }
+base64 = "0.23.1"
+cachepass-envelope = { version = "0.1.0", path = "crates/cachepass-envelope" }
+chacha20poly1305 = "0.11.0"
+chrono = { version = "0.4.45", features = ["serde"] }
+getrandom = "0.4"
+hmac = "0.13.0"
+lettre = { version = "0.11.24", default-features = false, features = ["tokio1", "tokio1-rustls", "smtp-transport", "builder", "hostname", "ring", "webpki-roots"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha1 = "0.11.0"
+sha2 = "0.11.2"
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres", "uuid", "chrono", "migrate", "macros"] }
+subtle = "2.6.1"
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "signal", "net", "time"] }
+tower = "0.5.3"
+tower-http = { version = "0.7.1", features = ["trace", "limit", "cors", "set-header", "request-id", "util"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
+url = "2.5.9"
+utoipa = { version = "6.0.0", features = ["axum_extras", "uuid", "chrono"] }
+uuid = { version = "1.29.3", features = ["v4", "serde"] }
+validator = { version = "0.21.0", features = ["derive"] }
+zeroize = "1.9.2"
+
+[dev-dependencies]
+http-body-util = "0.1.5"
+tower = { version = "0.5.3", features = ["util"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"
