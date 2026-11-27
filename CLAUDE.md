@@ -9,7 +9,7 @@ Cargo workspace = this repo only (`.` + `crates/cachepass-envelope`).
 - The server is zero-knowledge for vault data: it stores and returns ciphertext and
   validates structure only (`crates/cachepass-envelope`). Never add plaintext vault
   columns, server-side search over vault data, or anything that needs vault keys.
-- Crypto format contract: `docs/CRYPTOGRAPHY.md` (project root). Keep the envelope
+- Crypto format contract: `docs/CRYPTOGRAPHY.md` (workspace root symlink → `cachepass-docs` repo). Keep the envelope
   crate's constants and vectors in sync with it.
 
 ## Layering

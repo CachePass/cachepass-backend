@@ -8,7 +8,8 @@ stores opaque, versioned ciphertext envelopes produced by the webapp's WASM
 engine and validates only their structure (`crates/cachepass-envelope`).
 
 > Status: pre-1.0, **not independently audited**. Read the project's
-> `docs/THREAT_MODEL.md` before trusting it with important secrets.
+> [THREAT_MODEL.md](https://github.com/CachePass/cachepass-docs/blob/main/docs/THREAT_MODEL.md) before trusting it with important secrets.
+> Design docs: [CachePass/cachepass-docs](https://github.com/CachePass/cachepass-docs).
 
 ## Contents
 
@@ -254,7 +255,7 @@ upgrade and redeploy the previous version.
 
 Report vulnerabilities privately via a GitHub security advisory on
 [CachePass/cachepass-backend](https://github.com/CachePass/cachepass-backend/security/advisories/new)
-(see the project's `docs/SECURITY.md`).
+(see [SECURITY.md](https://github.com/CachePass/cachepass-docs/blob/main/docs/SECURITY.md)).
 
 ## License
 
