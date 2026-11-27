@@ -20,9 +20,25 @@ pub struct ClientInfo {
 }
 
 impl ClientInfo {
-    /// IP as text for storage / rate-limit keys.
+    /// IP as text for storage and display.
     pub fn ip_string(&self) -> String {
         self.ip.map_or_else(|| "unknown".to_owned(), |ip| ip.to_string())
+    }
+
+    /// Key for per-IP rate limits. IPv6 clients usually control a whole /64,
+    /// so limits apply per /64 prefix rather than per address.
+    pub fn rate_key(&self) -> String {
+        match self.ip {
+            Some(IpAddr::V6(v6)) => match v6.to_ipv4_mapped() {
+                Some(v4) => v4.to_string(),
+                None => {
+                    let s = v6.segments();
+                    format!("{:x}:{:x}:{:x}:{:x}::/64", s[0], s[1], s[2], s[3])
+                }
+            },
+            Some(IpAddr::V4(v4)) => v4.to_string(),
+            None => "unknown".to_owned(),
+        }
     }
 }
 
@@ -52,5 +68,36 @@ impl FromRequestParts<AppState> for ClientInfo {
             ip: forwarded.or(peer),
             user_agent,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn info(ip: &str) -> ClientInfo {
+        ClientInfo {
+            ip: ip.parse().ok(),
+            user_agent: None,
+        }
+    }
+
+    #[test]
+    fn rate_keys_bucket_ipv6_by_64() {
+        assert_eq!(
+            info("2001:db8:1:2:aaaa::1").rate_key(),
+            info("2001:db8:1:2:ffff::9").rate_key()
+        );
+        assert_ne!(info("2001:db8:1:2::1").rate_key(), info("2001:db8:1:3::1").rate_key());
+        assert_eq!(info("192.0.2.7").rate_key(), "192.0.2.7");
+        assert_eq!(info("::ffff:192.0.2.7").rate_key(), "192.0.2.7");
+        assert_eq!(
+            ClientInfo {
+                ip: None,
+                user_agent: None
+            }
+            .rate_key(),
+            "unknown"
+        );
     }
 }

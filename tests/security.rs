@@ -354,3 +354,28 @@ async fn sessions_and_devices_listing_and_revocation(pool: PgPool) {
             && events.contains(&"login_succeeded")
     );
 }
+
+#[sqlx::test(migrator = "cachepass_backend::infrastructure::db::MIGRATOR")]
+async fn taken_vault_ids_do_not_reveal_whether_an_email_exists(pool: PgPool) {
+    let state = state(pool);
+    let mut existing = signed_in(&state, "victim@example.com").await;
+    let taken = existing.get("/api/v1/auth/me").await.body["vault_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let mut attacker = Client::new(&state).await;
+    let probe = |email: &str| {
+        let mut body = register_body(email);
+        body["vault_id"] = json!(taken);
+        body
+    };
+    let known = attacker
+        .post("/api/v1/auth/register", probe("victim@example.com"))
+        .await;
+    let unknown = attacker
+        .post("/api/v1/auth/register", probe("nobody-here@example.com"))
+        .await;
+    assert_eq!(known.status, unknown.status);
+    assert_eq!(known.body, unknown.body);
+    assert_eq!(known.code(), "vault_id_conflict");
+}

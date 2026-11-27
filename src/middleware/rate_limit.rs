@@ -66,6 +66,12 @@ pub const MFA_IP: Limit = Limit {
     max: 20,
     window: minutes(5),
 };
+/// MFA code attempts per account (across all pending sessions and IPs).
+pub const MFA_USER: Limit = Limit {
+    name: "mfa-user",
+    max: 10,
+    window: minutes(15),
+};
 /// Password re-verification for sensitive actions, per user.
 pub const SENSITIVE_USER: Limit = Limit {
     name: "sensitive-user",

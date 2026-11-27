@@ -58,7 +58,7 @@ pub async fn register(
     client: ClientInfo,
     JsonBody(req): JsonBody<RegisterRequest>,
 ) -> AppResult<(StatusCode, Json<MessageResponse>)> {
-    state.limiter.check(limits::REGISTER_IP, &client.ip_string())?;
+    state.limiter.check(limits::REGISTER_IP, &client.rate_key())?;
     service::register(&state, req, &client).await?;
     Ok((StatusCode::ACCEPTED, Json(MessageResponse::new(ACCEPTED_REGISTER))))
 }
@@ -73,7 +73,7 @@ pub async fn login(
     request_headers: HeaderMap,
     JsonBody(req): JsonBody<LoginRequest>,
 ) -> AppResult<(HeaderMap, Json<LoginResponse>)> {
-    state.limiter.check(limits::LOGIN_IP, &client.ip_string())?;
+    state.limiter.check(limits::LOGIN_IP, &client.rate_key())?;
     if let Ok(email) = Email::parse(&req.email) {
         state.limiter.check(limits::LOGIN_EMAIL, email.as_str())?;
     }
@@ -99,7 +99,8 @@ pub async fn login_mfa(
     pending: PendingMfaSession,
     JsonBody(req): JsonBody<MfaCodeRequest>,
 ) -> AppResult<(HeaderMap, Json<LoginResponse>)> {
-    state.limiter.check(limits::MFA_IP, &client.ip_string())?;
+    state.limiter.check(limits::MFA_IP, &client.rate_key())?;
+    state.limiter.check(limits::MFA_USER, &pending.user_id.to_string())?;
     let (account, issued) = service::login_mfa(&state, &pending, &req.code, &client).await?;
     let mut headers = HeaderMap::new();
     issued.apply(&state, &mut headers);
@@ -145,7 +146,7 @@ pub async fn verify_email(
     client: ClientInfo,
     JsonBody(req): JsonBody<TokenRequest>,
 ) -> AppResult<Json<MessageResponse>> {
-    state.limiter.check(limits::TOKEN_IP, &client.ip_string())?;
+    state.limiter.check(limits::TOKEN_IP, &client.rate_key())?;
     service::verify_email(&state, &req.token, &client).await?;
     Ok(Json(MessageResponse::new(
         "Your email address is verified. You can sign in now.",
@@ -160,7 +161,7 @@ pub async fn resend_verification(
     client: ClientInfo,
     JsonBody(req): JsonBody<EmailRequest>,
 ) -> AppResult<(StatusCode, Json<MessageResponse>)> {
-    state.limiter.check(limits::EMAIL_SEND_IP, &client.ip_string())?;
+    state.limiter.check(limits::EMAIL_SEND_IP, &client.rate_key())?;
     if let Ok(email) = Email::parse(&req.email) {
         state.limiter.check(limits::EMAIL_SEND_ADDRESS, email.as_str())?;
     }
@@ -176,7 +177,7 @@ pub async fn forgot_password(
     client: ClientInfo,
     JsonBody(req): JsonBody<EmailRequest>,
 ) -> AppResult<(StatusCode, Json<MessageResponse>)> {
-    state.limiter.check(limits::EMAIL_SEND_IP, &client.ip_string())?;
+    state.limiter.check(limits::EMAIL_SEND_IP, &client.rate_key())?;
     if let Ok(email) = Email::parse(&req.email) {
         state.limiter.check(limits::EMAIL_SEND_ADDRESS, email.as_str())?;
     }
@@ -192,7 +193,7 @@ pub async fn reset_password(
     client: ClientInfo,
     JsonBody(req): JsonBody<ResetPasswordRequest>,
 ) -> AppResult<Json<MessageResponse>> {
-    state.limiter.check(limits::TOKEN_IP, &client.ip_string())?;
+    state.limiter.check(limits::TOKEN_IP, &client.rate_key())?;
     service::reset_password(&state, &req.token, &req.password, &client).await?;
     Ok(Json(MessageResponse::new(
         "Your account password was reset. Sign in with the new password.",

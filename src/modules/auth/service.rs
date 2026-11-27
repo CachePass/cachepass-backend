@@ -39,6 +39,11 @@ pub async fn register(state: &AppState, req: RegisterRequest, client: &ClientInf
     let user_id = Uuid::new_v4();
 
     let mut tx = state.db.begin().await?;
+    // Check the client-chosen vault id FIRST, so the response to a taken id is
+    // the same whether or not the email exists (no enumeration oracle).
+    if vaults::get(&mut *tx, req.vault_id).await?.is_some() {
+        return Err(vault_id_conflict());
+    }
     if !users::insert(&mut *tx, user_id, email.as_str(), &password_hash).await? {
         tx.rollback().await?;
         state
@@ -47,11 +52,7 @@ pub async fn register(state: &AppState, req: RegisterRequest, client: &ClientInf
         return Ok(());
     }
     if !vaults::insert(&mut tx, req.vault_id, user_id, &envelope).await? {
-        return Err(AppError::Conflict {
-            code: "vault_id_conflict",
-            message: "Generate a new vault id and retry.",
-            current_revision: None,
-        });
+        return Err(vault_id_conflict());
     }
     let token = if state.config.require_email_verification {
         Some(email_tokens::issue(&mut tx, TokenKind::EmailVerification, user_id).await?)
@@ -68,6 +69,14 @@ pub async fn register(state: &AppState, req: RegisterRequest, client: &ClientInf
             .send_in_background(emails::verification(&state.config.public_url, email.as_str(), &token));
     }
     Ok(())
+}
+
+const fn vault_id_conflict() -> AppError {
+    AppError::Conflict {
+        code: "vault_id_conflict",
+        message: "Generate a new vault id and retry.",
+        current_revision: None,
+    }
 }
 
 /// Result of a successful password check.
@@ -153,6 +162,24 @@ pub async fn login_mfa(
     code: &str,
     client: &ClientInfo,
 ) -> AppResult<(AccountDto, IssuedCookies)> {
+    // Reserve an attempt atomically BEFORE verifying, so concurrent requests
+    // cannot all observe the same counter and exceed the cap.
+    let reserved: Option<(i32,)> = sqlx::query_as(
+        "UPDATE sessions SET mfa_attempts = mfa_attempts + 1 \
+         WHERE id = $1 AND state = 'mfa_pending' AND mfa_attempts < $2 RETURNING mfa_attempts",
+    )
+    .bind(pending.session_id)
+    .bind(MAX_MFA_ATTEMPTS)
+    .fetch_optional(&state.db)
+    .await?;
+    let Some((attempt,)) = reserved else {
+        sqlx::query("DELETE FROM sessions WHERE id = $1 AND state = 'mfa_pending'")
+            .bind(pending.session_id)
+            .execute(&state.db)
+            .await?;
+        return Err(AppError::Unauthorized);
+    };
+
     let mut tx = state.db.begin().await?;
     let method = mfa::load(&mut tx, pending.user_id)
         .await?
@@ -178,13 +205,8 @@ pub async fn login_mfa(
             ))
         }
         None => {
-            if pending.mfa_attempts + 1 >= MAX_MFA_ATTEMPTS {
+            if attempt >= MAX_MFA_ATTEMPTS {
                 sqlx::query("DELETE FROM sessions WHERE id = $1")
-                    .bind(pending.session_id)
-                    .execute(&mut *tx)
-                    .await?;
-            } else {
-                sqlx::query("UPDATE sessions SET mfa_attempts = mfa_attempts + 1 WHERE id = $1")
                     .bind(pending.session_id)
                     .execute(&mut *tx)
                     .await?;
@@ -264,11 +286,13 @@ pub async fn forgot_password(state: &AppState, email: &str, client: &ClientInfo)
 /// (protected by the master password) is untouched and stays encrypted.
 pub async fn reset_password(state: &AppState, token: &str, password: &str, client: &ClientInfo) -> AppResult<()> {
     AccountPassword::validate("password", password)?;
-    let hash = state.hasher.hash(password).await?;
     let mut tx = state.db.begin().await?;
+    // Check the token before spending an Argon2 hash on the request. If hashing
+    // fails the transaction rolls back and the token stays valid.
     let user_id = email_tokens::consume(&mut tx, TokenKind::PasswordReset, token)
         .await?
         .ok_or_else(|| AppError::BadRequest("invalid_token", "The link is invalid or has expired.".into()))?;
+    let hash = state.hasher.hash(password).await?;
     users::set_password(&mut *tx, user_id, &hash).await?;
     // Possession of the mailbox was just proven.
     users::mark_verified(&mut *tx, user_id).await?;
