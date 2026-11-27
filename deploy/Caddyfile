@@ -20,9 +20,11 @@
 		-Via
 	}
 
-	# Health endpoints are for container checks only.
-	@health path /health/*
-	respond @health 404
+	# Health endpoints are for container checks only (handle runs before respond,
+	# so this must be a handle block to take precedence over the webapp fallback).
+	handle /health/* {
+		respond 404
+	}
 
 	handle /api/* {
 		reverse_proxy api:8080 {
