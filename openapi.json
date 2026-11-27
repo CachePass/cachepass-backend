@@ -1,0 +1,2697 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "CachePass API",
+    "description": "Zero-knowledge password manager API. Vault contents are encrypted in the browser; the server stores and returns opaque ciphertext only. See docs/CRYPTOGRAPHY.md.",
+    "license": {
+      "name": "AGPL-3.0-only"
+    },
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/v1/account": {
+      "get": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Get the account.",
+        "operationId": "get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Permanently delete the account and vault. Irreversible.",
+        "operationId": "delete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteAccountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Update profile fields.",
+        "operationId": "update",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAccountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/audit-logs": {
+      "get": {
+        "tags": [
+          "account"
+        ],
+        "summary": "List the caller's recent security events.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "Page size (1–100, default 50).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "before",
+            "in": "path",
+            "description": "Return entries strictly older than this timestamp (cursor).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditLogPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/change-password": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Change the account password (requires the current one).",
+        "operationId": "change_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/csrf": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Issue a CSRF token (double-submit cookie + response body).",
+        "operationId": "csrf",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CsrfResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/forgot-password": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Request an account password reset email.",
+        "operationId": "forgot_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Sign in with email and account password.",
+        "operationId": "login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "email_not_verified",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login/mfa": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Complete sign-in with a TOTP or recovery code.",
+        "operationId": "login_mfa",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "End the current session. Always clears the session cookie.",
+        "operationId": "logout",
+        "responses": {
+          "204": {}
+        }
+      }
+    },
+    "/api/v1/auth/logout-all": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "End every session of the account.",
+        "operationId": "logout_all",
+        "responses": {
+          "204": {},
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "The current account.",
+        "operationId": "me",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mfa/recovery-codes": {
+      "post": {
+        "tags": [
+          "mfa"
+        ],
+        "summary": "Replace recovery codes (requires password and a current code).",
+        "operationId": "mfa_recovery_codes",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordAndCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryCodesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mfa/totp/disable": {
+      "post": {
+        "tags": [
+          "mfa"
+        ],
+        "summary": "Disable TOTP (requires password and a current code).",
+        "operationId": "mfa_disable",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordAndCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mfa/totp/enable": {
+      "post": {
+        "tags": [
+          "mfa"
+        ],
+        "summary": "Confirm TOTP enrolment with a code; returns recovery codes once.",
+        "operationId": "mfa_enable",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryCodesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mfa/totp/setup": {
+      "post": {
+        "tags": [
+          "mfa"
+        ],
+        "summary": "Begin TOTP enrolment (requires the account password).",
+        "operationId": "mfa_setup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MfaSetupResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Create an account and its vault.",
+        "operationId": "register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/resend-verification": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Re-send the verification email.",
+        "operationId": "resend_verification",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/reset-password": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Set a new account password using a reset token. Does not affect the vault.",
+        "operationId": "reset_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/verify-email": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Confirm an email address.",
+        "operationId": "verify_email",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/devices": {
+      "get": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "List devices.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeviceDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/devices/{id}": {
+      "delete": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "Remove a device and revoke all of its sessions.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/folders": {
+      "get": {
+        "tags": [
+          "folders"
+        ],
+        "summary": "List folders.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FolderDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "folders"
+        ],
+        "summary": "Create a folder.",
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFolderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/folders/{id}": {
+      "put": {
+        "tags": [
+          "folders"
+        ],
+        "summary": "Rename (re-encrypt) a folder.",
+        "operationId": "update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFolderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "folders"
+        ],
+        "summary": "Delete a folder (items keep their encrypted reference and appear unfiled).",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "path",
+            "description": "Revision the client last saw.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sessions": {
+      "get": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "List active sessions.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SessionDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sessions/{id}": {
+      "delete": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Revoke a session.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vault": {
+      "get": {
+        "tags": [
+          "vault"
+        ],
+        "summary": "Vault metadata.",
+        "operationId": "get_vault",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaultDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vault/items": {
+      "get": {
+        "tags": [
+          "items"
+        ],
+        "summary": "List items (keyset pagination).",
+        "operationId": "list_items",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "Page size (1–500, default 100).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "path",
+            "description": "Return items with id greater than this cursor.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "state",
+            "in": "path",
+            "description": "Filter by trash state (default `all`).",
+            "required": true,
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ItemState"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "items"
+        ],
+        "summary": "Create an item.",
+        "operationId": "create_item",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vault/items/{id}": {
+      "get": {
+        "tags": [
+          "items"
+        ],
+        "summary": "Get one item.",
+        "operationId": "get_item",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "items"
+        ],
+        "summary": "Replace an item's ciphertext.",
+        "operationId": "update_item",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "revision_conflict or item_in_trash",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "items"
+        ],
+        "summary": "Move an item to the trash, or permanently delete a trashed item (`permanent=true`).",
+        "operationId": "delete_item",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "path",
+            "description": "Revision the client last saw.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "permanent",
+            "in": "path",
+            "description": "Permanently delete (only allowed for items already in the trash).",
+            "required": true,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Moved to trash",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemDto"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Permanently deleted"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vault/items/{id}/restore": {
+      "post": {
+        "tags": [
+          "items"
+        ],
+        "summary": "Restore an item from the trash.",
+        "operationId": "restore_item",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vault/key-envelope": {
+      "get": {
+        "tags": [
+          "vault"
+        ],
+        "summary": "The key envelope needed to unlock the vault locally.",
+        "operationId": "get_key_envelope",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "vault"
+        ],
+        "summary": "Replace the key envelope (master password change).",
+        "operationId": "put_key_envelope",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateKeyEnvelopeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vault/sync": {
+      "get": {
+        "tags": [
+          "vault"
+        ],
+        "summary": "Full or incremental sync.",
+        "operationId": "sync",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "path",
+            "description": "Return only changes after this vault revision. Omit for a full sync.",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AccountDto": {
+        "type": "object",
+        "description": "The authenticated account, as returned by `GET /auth/me` and `GET /account`.",
+        "required": [
+          "id",
+          "email",
+          "email_verified",
+          "mfa_enabled",
+          "vault_id",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Account creation time."
+          },
+          "email": {
+            "type": "string",
+            "description": "Normalised email address."
+          },
+          "email_verified": {
+            "type": "boolean",
+            "description": "Whether the email address has been verified."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "User id."
+          },
+          "mfa_enabled": {
+            "type": "boolean",
+            "description": "Whether TOTP MFA is enabled for login."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional display name."
+          },
+          "vault_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The user's vault id."
+          }
+        }
+      },
+      "AuditLogEntry": {
+        "type": "object",
+        "description": "Audit entry as returned to the account owner.",
+        "required": [
+          "id",
+          "event",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Timestamp."
+          },
+          "event": {
+            "type": "string",
+            "description": "Event name."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Entry id."
+          },
+          "ip": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Client IP at the time."
+          },
+          "user_agent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Client user agent at the time."
+          }
+        }
+      },
+      "AuditLogPage": {
+        "type": "object",
+        "description": "A page of audit entries, newest first.",
+        "required": [
+          "entries"
+        ],
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditLogEntry"
+            },
+            "description": "Entries."
+          },
+          "next_before": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Pass as `before` to fetch the next page; null when exhausted."
+          }
+        }
+      },
+      "ChangePasswordRequest": {
+        "type": "object",
+        "description": "`POST /auth/change-password` body.",
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "properties": {
+          "current_password": {
+            "type": "string",
+            "description": "Current account password."
+          },
+          "new_password": {
+            "type": "string",
+            "description": "New account password."
+          }
+        }
+      },
+      "CreateFolderRequest": {
+        "type": "object",
+        "description": "`POST /folders` body.",
+        "required": [
+          "id",
+          "ciphertext"
+        ],
+        "properties": {
+          "ciphertext": {
+            "type": "string",
+            "description": "v1 envelope, ≤ 4 KiB decoded."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Client-generated UUIDv4."
+          }
+        }
+      },
+      "CreateItemRequest": {
+        "type": "object",
+        "description": "`POST /vault/items` body.",
+        "required": [
+          "id",
+          "ciphertext"
+        ],
+        "properties": {
+          "ciphertext": {
+            "type": "string",
+            "description": "v1 envelope, unpadded base64url, ≤ 256 KiB decoded."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Client-generated UUIDv4 (already bound into the ciphertext AAD)."
+          }
+        }
+      },
+      "CsrfResponse": {
+        "type": "object",
+        "description": "`GET /auth/csrf` response. Send `token` in the `X-CSRF-Token` header on\nevery POST/PUT/PATCH/DELETE.",
+        "required": [
+          "token"
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "CSRF token."
+          }
+        }
+      },
+      "DeleteAccountRequest": {
+        "type": "object",
+        "description": "`DELETE /account` body.",
+        "required": [
+          "password"
+        ],
+        "properties": {
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "TOTP or recovery code (required when MFA is enabled)."
+          },
+          "password": {
+            "type": "string",
+            "description": "Current account password."
+          }
+        }
+      },
+      "DeviceDto": {
+        "type": "object",
+        "description": "A device that has signed in to the account.",
+        "required": [
+          "id",
+          "name",
+          "created_at",
+          "last_seen_at",
+          "active_sessions",
+          "current"
+        ],
+        "properties": {
+          "active_sessions": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Number of active sessions."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "First sign-in."
+          },
+          "current": {
+            "type": "boolean",
+            "description": "Whether this is the caller's current device."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Device id."
+          },
+          "last_ip": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Last IP address."
+          },
+          "last_seen_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Last activity."
+          },
+          "name": {
+            "type": "string",
+            "description": "Label derived from the user agent."
+          },
+          "user_agent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Last user agent."
+          }
+        }
+      },
+      "EmailRequest": {
+        "type": "object",
+        "description": "Body carrying an email address.",
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Email address."
+          }
+        }
+      },
+      "ErrorBody": {
+        "type": "object",
+        "description": "Error body returned by every failing endpoint.",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorDetail",
+            "description": "Error details."
+          }
+        }
+      },
+      "ErrorDetail": {
+        "type": "object",
+        "description": "Error details.",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Stable machine-readable error code.",
+            "example": "validation_failed"
+          },
+          "current_revision": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Present on `revision_conflict`: the server's current revision."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FieldError"
+            },
+            "description": "Field-level validation problems, when applicable."
+          },
+          "message": {
+            "type": "string",
+            "description": "Human-readable message. Never contains secrets or internal details."
+          }
+        }
+      },
+      "FieldError": {
+        "type": "object",
+        "description": "A single invalid field.",
+        "required": [
+          "field",
+          "message"
+        ],
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "Field name (JSON property)."
+          },
+          "message": {
+            "type": "string",
+            "description": "Problem description."
+          }
+        }
+      },
+      "FolderDto": {
+        "type": "object",
+        "description": "An encrypted folder.",
+        "required": [
+          "id",
+          "revision",
+          "ciphertext",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "ciphertext": {
+            "type": "string",
+            "description": "v1 envelope of the folder payload, unpadded base64url."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Created."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Folder id (client-generated UUID, bound into the AAD)."
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Optimistic-concurrency revision."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Last modified."
+          }
+        }
+      },
+      "ItemDto": {
+        "type": "object",
+        "description": "An encrypted vault item.",
+        "required": [
+          "id",
+          "revision",
+          "ciphertext",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "ciphertext": {
+            "type": "string",
+            "description": "v1 envelope, unpadded base64url."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Created."
+          },
+          "deleted_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the item was moved to the trash (null if not trashed)."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Item id (client-generated UUID, bound into the AAD)."
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Optimistic-concurrency revision."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Last modified."
+          }
+        }
+      },
+      "ItemPage": {
+        "type": "object",
+        "description": "A page of items ordered by id.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemDto"
+            },
+            "description": "Items."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Cursor for the next page; null when exhausted."
+          }
+        }
+      },
+      "KdfDto": {
+        "type": "object",
+        "description": "Argon2id parameters used to derive the key-encryption key in the browser.",
+        "required": [
+          "algorithm",
+          "memory_kib",
+          "iterations",
+          "parallelism",
+          "salt"
+        ],
+        "properties": {
+          "algorithm": {
+            "type": "string",
+            "description": "Always `argon2id`.",
+            "example": "argon2id"
+          },
+          "iterations": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Iterations (2–32).",
+            "example": 3,
+            "minimum": 0
+          },
+          "memory_kib": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Memory cost in KiB (19456–1048576).",
+            "example": 65536,
+            "minimum": 0
+          },
+          "parallelism": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Parallelism (1–16).",
+            "example": 1,
+            "minimum": 0
+          },
+          "salt": {
+            "type": "string",
+            "description": "16-byte salt, unpadded base64url."
+          }
+        }
+      },
+      "KeyEnvelopeDto": {
+        "type": "object",
+        "description": "Stored key envelope.",
+        "required": [
+          "version",
+          "kdf",
+          "wrapped_key",
+          "revision"
+        ],
+        "properties": {
+          "kdf": {
+            "$ref": "#/components/schemas/KdfDto",
+            "description": "KDF parameters."
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Optimistic-concurrency revision of the envelope."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Envelope document version.",
+            "minimum": 0
+          },
+          "wrapped_key": {
+            "type": "string",
+            "description": "Wrapped vault key (unpadded base64url)."
+          }
+        }
+      },
+      "KeyEnvelopeInput": {
+        "type": "object",
+        "description": "Key envelope submitted by the client (registration, master password change).",
+        "required": [
+          "version",
+          "kdf",
+          "wrapped_key"
+        ],
+        "properties": {
+          "kdf": {
+            "$ref": "#/components/schemas/KdfDto",
+            "description": "KDF parameters."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Envelope document version (1).",
+            "minimum": 0
+          },
+          "wrapped_key": {
+            "type": "string",
+            "description": "Vault key wrapped under the KEK: 74-byte v1 envelope, unpadded base64url."
+          }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "description": "`POST /auth/login` body.",
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Email address."
+          },
+          "password": {
+            "type": "string",
+            "description": "Account password."
+          }
+        }
+      },
+      "LoginResponse": {
+        "type": "object",
+        "description": "`POST /auth/login` and `POST /auth/login/mfa` response.",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "account": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AccountDto",
+                "description": "The account, when authenticated."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/LoginStatus",
+            "description": "Outcome."
+          }
+        }
+      },
+      "LoginStatus": {
+        "type": "string",
+        "description": "Login outcome.",
+        "enum": [
+          "authenticated",
+          "mfa_required"
+        ]
+      },
+      "MessageResponse": {
+        "type": "object",
+        "description": "Generic acknowledgement.",
+        "required": [
+          "message"
+        ],
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "Message for display."
+          }
+        }
+      },
+      "MfaCodeRequest": {
+        "type": "object",
+        "description": "`POST /auth/login/mfa` body.",
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "6-digit TOTP code or a recovery code."
+          }
+        }
+      },
+      "MfaSetupResponse": {
+        "type": "object",
+        "description": "TOTP enrolment data. Shown once; the secret is stored encrypted.",
+        "required": [
+          "secret",
+          "otpauth_uri"
+        ],
+        "properties": {
+          "otpauth_uri": {
+            "type": "string",
+            "description": "`otpauth://` URI for QR codes."
+          },
+          "secret": {
+            "type": "string",
+            "description": "Base32 secret for manual entry."
+          }
+        }
+      },
+      "PasswordAndCodeRequest": {
+        "type": "object",
+        "description": "Body for actions that require the account password and an MFA code.",
+        "required": [
+          "password",
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "TOTP or recovery code."
+          },
+          "password": {
+            "type": "string",
+            "description": "Current account password."
+          }
+        }
+      },
+      "PasswordRequest": {
+        "type": "object",
+        "description": "Body for actions that require the account password.",
+        "required": [
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "Current account password."
+          }
+        }
+      },
+      "RecoveryCodesResponse": {
+        "type": "object",
+        "description": "Freshly generated recovery codes. Shown once; stored hashed.",
+        "required": [
+          "recovery_codes"
+        ],
+        "properties": {
+          "recovery_codes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Single-use recovery codes."
+          }
+        }
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "description": "`POST /auth/register` body.",
+        "required": [
+          "email",
+          "password",
+          "vault_id",
+          "key_envelope"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Email address (login identifier)."
+          },
+          "key_envelope": {
+            "$ref": "#/components/schemas/KeyEnvelopeInput",
+            "description": "Vault key wrapped under the master-password-derived KEK."
+          },
+          "password": {
+            "type": "string",
+            "description": "Account password (12–256 characters). Must differ from the master\npassword, which is never sent."
+          },
+          "vault_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Client-generated vault id (bound into the wrapped key's AAD)."
+          }
+        }
+      },
+      "ResetPasswordRequest": {
+        "type": "object",
+        "description": "`POST /auth/reset-password` body.",
+        "required": [
+          "token",
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "New account password."
+          },
+          "token": {
+            "type": "string",
+            "description": "Token from the reset email."
+          }
+        }
+      },
+      "RevisionRequest": {
+        "type": "object",
+        "description": "`POST /vault/items/{id}/restore` body.",
+        "required": [
+          "revision"
+        ],
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Revision the client last saw."
+          }
+        }
+      },
+      "SessionDto": {
+        "type": "object",
+        "description": "An active login session.",
+        "required": [
+          "id",
+          "created_at",
+          "last_seen_at",
+          "expires_at",
+          "current"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Sign-in time."
+          },
+          "current": {
+            "type": "boolean",
+            "description": "Whether this is the session making the request."
+          },
+          "device_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Device id."
+          },
+          "device_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Device label."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Absolute expiry."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Session id."
+          },
+          "ip": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "IP address at sign-in."
+          },
+          "last_seen_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Last activity."
+          },
+          "user_agent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "User agent at sign-in."
+          }
+        }
+      },
+      "SyncResponse": {
+        "type": "object",
+        "description": "Sync payload: everything (full) or everything changed since `since`.",
+        "required": [
+          "vault_id",
+          "revision",
+          "full",
+          "items",
+          "folders",
+          "tombstones",
+          "key_revision"
+        ],
+        "properties": {
+          "folders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FolderDto"
+            },
+            "description": "Folders created/changed."
+          },
+          "full": {
+            "type": "boolean",
+            "description": "Whether this is a full snapshot (clients must replace local state)."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemDto"
+            },
+            "description": "Items created/changed (including trash state changes)."
+          },
+          "key_revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Revision of the key envelope; if it changed, re-fetch it."
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Current vault revision; pass as `since` next time."
+          },
+          "tombstones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TombstoneDto"
+            },
+            "description": "Objects permanently deleted (incremental sync only)."
+          },
+          "vault_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Vault id."
+          }
+        }
+      },
+      "TokenRequest": {
+        "type": "object",
+        "description": "Body carrying a single-use token from an email link.",
+        "required": [
+          "token"
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Token from the link."
+          }
+        }
+      },
+      "TombstoneDto": {
+        "type": "object",
+        "description": "A permanently deleted object.",
+        "required": [
+          "type",
+          "id",
+          "revision"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Object id."
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Vault revision at deletion."
+          },
+          "type": {
+            "$ref": "#/components/schemas/TombstoneKind",
+            "description": "Object kind."
+          }
+        }
+      },
+      "TombstoneKind": {
+        "type": "string",
+        "description": "Kind of permanently deleted object.",
+        "enum": [
+          "item",
+          "folder"
+        ]
+      },
+      "UpdateAccountRequest": {
+        "type": "object",
+        "description": "`PATCH /account` body.",
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Display name (≤ 100 characters); empty or null clears it."
+          }
+        }
+      },
+      "UpdateFolderRequest": {
+        "type": "object",
+        "description": "`PUT /folders/{id}` body.",
+        "required": [
+          "revision",
+          "ciphertext"
+        ],
+        "properties": {
+          "ciphertext": {
+            "type": "string",
+            "description": "Replacement envelope."
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Revision the client last saw."
+          }
+        }
+      },
+      "UpdateItemRequest": {
+        "type": "object",
+        "description": "`PUT /vault/items/{id}` body.",
+        "required": [
+          "revision",
+          "ciphertext"
+        ],
+        "properties": {
+          "ciphertext": {
+            "type": "string",
+            "description": "Replacement envelope."
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Revision the client last saw."
+          }
+        }
+      },
+      "UpdateKeyEnvelopeRequest": {
+        "type": "object",
+        "description": "`PUT /vault/key-envelope` body.",
+        "required": [
+          "expected_revision",
+          "envelope"
+        ],
+        "properties": {
+          "envelope": {
+            "$ref": "#/components/schemas/KeyEnvelopeInput",
+            "description": "Replacement envelope (same vault key, new KEK)."
+          },
+          "expected_revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Revision the client last saw."
+          }
+        }
+      },
+      "VaultDto": {
+        "type": "object",
+        "description": "Vault metadata.",
+        "required": [
+          "id",
+          "revision",
+          "item_count",
+          "folder_count",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Created."
+          },
+          "folder_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Folders."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Vault id (bound into every ciphertext's AAD)."
+          },
+          "item_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Items, including those in the trash."
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Vault-wide revision, incremented on every change."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Last change."
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "csrf_token": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-CSRF-Token",
+        "description": "Required on POST/PUT/PATCH/DELETE. Obtain from GET /auth/csrf."
+      },
+      "session_cookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-cachepass_session",
+        "description": "HttpOnly session cookie set by /auth/login (named cachepass_session when secure cookies are disabled)."
+      }
+    }
+  },
+  "security": [
+    {
+      "session_cookie": []
+    },
+    {
+      "csrf_token": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "auth",
+      "description": "Registration, login, sessions, email flows"
+    },
+    {
+      "name": "mfa",
+      "description": "Account TOTP two-factor authentication"
+    },
+    {
+      "name": "vault",
+      "description": "Vault metadata, key envelope and sync"
+    },
+    {
+      "name": "items",
+      "description": "Encrypted vault items"
+    },
+    {
+      "name": "folders",
+      "description": "Encrypted folders"
+    },
+    {
+      "name": "sessions",
+      "description": "Active sessions"
+    },
+    {
+      "name": "devices",
+      "description": "Signed-in devices"
+    },
+    {
+      "name": "account",
+      "description": "Account profile, deletion and audit log"
+    }
+  ]
+}
