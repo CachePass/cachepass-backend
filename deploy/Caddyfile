@@ -1,0 +1,36 @@
+# CachePass reverse proxy. One origin serves both the webapp (/) and the API
+# (/api/*), which keeps cookies SameSite=Strict and avoids CORS entirely.
+# Caddy obtains and renews TLS certificates automatically. CACHEPASS_TLS is
+# your ACME contact email, or "internal" for a local CA (testing only).
+{
+	admin off
+	servers {
+		protocols h1 h2 h3
+	}
+}
+
+{$CACHEPASS_DOMAIN} {
+	tls {$CACHEPASS_TLS}
+
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		-Server
+		-Via
+	}
+
+	# Health endpoints are for container checks only.
+	@health path /health/*
+	respond @health 404
+
+	handle /api/* {
+		reverse_proxy api:8080 {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+
+	handle {
+		reverse_proxy webapp:8080
+	}
+}

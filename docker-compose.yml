@@ -1,0 +1,115 @@
+# CachePass production deployment for a single Linux host.
+#
+#   cp .env.example .env   # fill in every value
+#   docker build -t cachepass-webapp:local ../cachepass-webapp
+#   docker compose up -d --build
+#
+# Topology: Caddy (TLS, :80/:443) → webapp + api on the `edge` network;
+# api → PostgreSQL on the internal `backend` network. PostgreSQL publishes no
+# port and the backend network has no route to the internet.
+name: cachepass
+
+x-hardening: &hardening
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+services:
+  caddy:
+    <<: *hardening
+    image: caddy:2.10-alpine
+    ports:
+      - "${CACHEPASS_HTTP_PORT:-80}:80"
+      - "${CACHEPASS_HTTPS_PORT:-443}:443"
+      - "${CACHEPASS_HTTPS_PORT:-443}:443/udp"
+    environment:
+      CACHEPASS_DOMAIN: ${CACHEPASS_DOMAIN:?set CACHEPASS_DOMAIN in .env}
+      CACHEPASS_TLS: ${CACHEPASS_TLS:?set CACHEPASS_TLS to your ACME email, or internal for testing}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    depends_on:
+      api: { condition: service_healthy }
+      webapp: { condition: service_started }
+    networks: [edge]
+    deploy:
+      resources:
+        limits: { memory: 256M }
+
+  webapp:
+    <<: *hardening
+    image: ${CACHEPASS_WEBAPP_IMAGE:-cachepass-webapp:local}
+    pull_policy: missing
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    networks: [edge]
+    deploy:
+      resources:
+        limits: { memory: 128M }
+
+  api:
+    <<: *hardening
+    build: .
+    image: ${CACHEPASS_API_IMAGE:-cachepass-backend:local}
+    read_only: true
+    cap_drop: [ALL]
+    environment:
+      DATABASE_URL: postgres://cachepass:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/cachepass
+      CACHEPASS_PUBLIC_URL: https://${CACHEPASS_DOMAIN}
+      CACHEPASS_SECRET_KEY: ${CACHEPASS_SECRET_KEY:?set CACHEPASS_SECRET_KEY in .env}
+      CACHEPASS_TRUST_PROXY: "true"
+      CACHEPASS_COOKIE_SECURE: "true"
+      CACHEPASS_REGISTRATION_ENABLED: ${CACHEPASS_REGISTRATION_ENABLED:-true}
+      CACHEPASS_REQUIRE_EMAIL_VERIFICATION: ${CACHEPASS_REQUIRE_EMAIL_VERIFICATION:-true}
+      CACHEPASS_MAIL_TRANSPORT: ${CACHEPASS_MAIL_TRANSPORT:-smtp}
+      CACHEPASS_MAIL_FROM: ${CACHEPASS_MAIL_FROM:-}
+      CACHEPASS_SMTP_HOST: ${CACHEPASS_SMTP_HOST:-}
+      CACHEPASS_SMTP_PORT: ${CACHEPASS_SMTP_PORT:-587}
+      CACHEPASS_SMTP_USERNAME: ${CACHEPASS_SMTP_USERNAME:-}
+      CACHEPASS_SMTP_PASSWORD: ${CACHEPASS_SMTP_PASSWORD:-}
+      CACHEPASS_SMTP_TLS: ${CACHEPASS_SMTP_TLS:-starttls}
+      RUST_LOG: ${RUST_LOG:-info,sqlx=warn}
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [edge, backend]
+    deploy:
+      resources:
+        # Argon2id account-password hashing uses ~19 MiB per concurrent login.
+        limits: { memory: 512M }
+
+  db:
+    <<: *hardening
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: cachepass
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: cachepass
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cachepass -d cachepass"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [backend]
+    shm_size: 128mb
+    deploy:
+      resources:
+        limits: { memory: 1G }
+
+networks:
+  edge: {}
+  backend:
+    internal: true
+
+volumes:
+  pgdata:
+  caddy-data:
+  caddy-config:

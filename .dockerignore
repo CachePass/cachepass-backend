@@ -1,0 +1,8 @@
+target
+.git
+.env
+.env.*
+backups
+*.md
+docker-compose*.yml
+deploy
