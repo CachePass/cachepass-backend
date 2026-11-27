@@ -1,24 +1,62 @@
-# CachePass Backend
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/cachepass-logo-dark.png">
+    <img src=".github/assets/cachepass-logo-light.png" alt="CachePass" width="340">
+  </picture>
+</p>
 
-The CachePass API server: accounts, sessions, MFA and **zero-knowledge storage**
-of client-encrypted vault data. Rust · Axum · Tokio · SQLx · PostgreSQL.
+<h3 align="center">CachePass Backend</h3>
+
+<p align="center">
+  The API server for CachePass: accounts, sessions, two-factor authentication and<br>
+  <strong>zero-knowledge storage</strong> of client-encrypted vault data.
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="License: AGPL-3.0-only" src="https://img.shields.io/badge/license-AGPL--3.0--only-1f3a5f"></a>
+  <img alt="Rust 2024 edition" src="https://img.shields.io/badge/Rust-2024%20edition-b7410e">
+  <img alt="Axum and PostgreSQL" src="https://img.shields.io/badge/Axum%20%C2%B7%20SQLx-PostgreSQL-336791">
+  <a href="https://github.com/CachePass/cachepass-docs/blob/main/docs/ROADMAP.md#security-audit-milestones"><img alt="Status: pre-1.0, not audited" src="https://img.shields.io/badge/status-pre--1.0%20%C2%B7%20not%20audited-d97706"></a>
+</p>
+
+<p align="center">
+  <a href="#highlights">Highlights</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#api">API</a> ·
+  <a href="#development">Development</a> ·
+  <a href="#configuration">Configuration</a> ·
+  <a href="#self-hosting">Self-hosting</a> ·
+  <a href="#security">Security</a>
+</p>
+
+---
 
 The server never receives master passwords, vault keys or vault plaintext. It
-stores opaque, versioned ciphertext envelopes produced by the webapp's WASM
-engine and validates only their structure (`crates/cachepass-envelope`).
+stores opaque, versioned ciphertext envelopes produced by the
+[web app's](https://github.com/CachePass/cachepass-webapp) WebAssembly engine and
+validates only their structure (`crates/cachepass-envelope`).
 
-> Status: pre-1.0, **not independently audited**. Read the project's
-> [THREAT_MODEL.md](https://github.com/CachePass/cachepass-docs/blob/main/docs/THREAT_MODEL.md) before trusting it with important secrets.
-> Design docs: [CachePass/cachepass-docs](https://github.com/CachePass/cachepass-docs).
+> [!IMPORTANT]
+> CachePass is **pre-1.0 and has not been independently audited**. Read the
+> [threat model](https://github.com/CachePass/cachepass-docs/blob/main/docs/THREAT_MODEL.md)
+> before trusting it with important secrets.
 
-## Contents
+## Highlights
 
-- [Architecture](#architecture)
-- [API](#api)
-- [Development](#development)
-- [Configuration](#configuration)
-- [Self-hosting](#self-hosting) · [Backups](#backup-and-restore) · [Upgrades](#upgrades)
-- [Security](#security)
+- **Zero-knowledge storage** — items, folder names and the wrapped vault key are opaque
+  ciphertext; item type, name, folder and favourite flag live inside it.
+- **Hardened authentication** — Argon2id account passwords, hashed `__Host-` session
+  cookies, CSRF double-submit + origin checks, TOTP 2FA with recovery codes,
+  enumeration-resistant flows and layered rate limits.
+- **Correct under concurrency** — optimistic revisions with `409` conflicts, per-vault
+  write serialisation and incremental sync with tombstones.
+- **Strict authorization** — every query is scoped to the session's user and vault;
+  other users' ids are indistinguishable from missing ones.
+- **Self-documenting API** — OpenAPI 3.1 generated from the code with Utoipa, checked
+  into the repository and verified by a test.
+- **Production-ready deployment** — Docker Compose with Caddy (automatic TLS),
+  non-root read-only containers, an internal-only database network, health checks
+  and backup / restore scripts.
 
 ## Architecture
 
@@ -257,6 +295,14 @@ Report vulnerabilities privately via a GitHub security advisory on
 [CachePass/cachepass-backend](https://github.com/CachePass/cachepass-backend/security/advisories/new)
 (see [SECURITY.md](https://github.com/CachePass/cachepass-docs/blob/main/docs/SECURITY.md)).
 
+## Related repositories
+
+| Repository | Role |
+|---|---|
+| [cachepass-webapp](https://github.com/CachePass/cachepass-webapp) | Client application and vault cryptography (Rust → WebAssembly) |
+| [cachepass-website](https://github.com/CachePass/cachepass-website) | Public product site |
+| [cachepass-docs](https://github.com/CachePass/cachepass-docs) | Architecture, cryptography specification, threat model, security policy |
+
 ## License
 
-AGPL-3.0-only — see [LICENSE](LICENSE).
+Licensed under the [GNU Affero General Public License v3.0 only](LICENSE).
