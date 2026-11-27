@@ -67,6 +67,10 @@ pub struct PasswordHashConfig {
     pub iterations: u32,
     /// Parallelism.
     pub parallelism: u32,
+    /// Maximum Argon2id computations running at once. Each uses `memory_kib`,
+    /// so this bounds hashing memory (default 4 × 19 MiB) and blocks
+    /// memory-exhaustion attacks via login/register/reset floods.
+    pub max_concurrent: usize,
 }
 
 /// Full application configuration.
@@ -247,7 +251,14 @@ impl Config {
             memory_kib: parse_or("CACHEPASS_ARGON2_MEMORY_KIB", 19_456)?,
             iterations: parse_or("CACHEPASS_ARGON2_ITERATIONS", 2)?,
             parallelism: parse_or("CACHEPASS_ARGON2_PARALLELISM", 1)?,
+            max_concurrent: parse_or("CACHEPASS_ARGON2_MAX_CONCURRENT", 4)?,
         };
+        if password_hash.max_concurrent == 0 {
+            return Err(ConfigError::Invalid(
+                "CACHEPASS_ARGON2_MAX_CONCURRENT",
+                "must be at least 1",
+            ));
+        }
         if password_hash.memory_kib < 19_456 || password_hash.iterations < 2 || password_hash.parallelism < 1 {
             return Err(ConfigError::Invalid(
                 "CACHEPASS_ARGON2_*",
@@ -313,6 +324,7 @@ impl Config {
                 memory_kib: 19_456,
                 iterations: 2,
                 parallelism: 1,
+                max_concurrent: 4,
             },
             mail_transport: MailTransport::Memory,
             mail_from: "CachePass <no-reply@localhost>".to_owned(),

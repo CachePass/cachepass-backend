@@ -41,7 +41,7 @@ sha2 = "0.11.2"
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres", "uuid", "chrono", "migrate", "macros"] }
 subtle = "2.6.1"
 thiserror = "2.0.21"
-tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "signal", "net", "time"] }
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "signal", "net", "time", "sync"] }
 tower = "0.5.3"
 tower-http = { version = "0.7.1", features = ["trace", "limit", "cors", "set-header", "request-id", "util"] }
 tracing = "0.1.44"

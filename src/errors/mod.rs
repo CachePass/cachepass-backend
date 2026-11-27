@@ -86,6 +86,9 @@ pub enum AppError {
         /// Seconds until the client may retry.
         retry_after_secs: u64,
     },
+    /// 503 — temporarily overloaded (e.g. too many concurrent password hashes).
+    #[error("busy")]
+    Busy,
     /// 500 — unexpected failure. The message is logged, never returned.
     #[error("internal error: {0}")]
     Internal(String),
@@ -145,6 +148,11 @@ impl AppError {
                 "rate_limited",
                 "Too many requests. Try again later.".into(),
             ),
+            Self::Busy => (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "server_busy",
+                "The server is busy. Try again in a moment.".into(),
+            ),
             Self::Internal(_) => (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "internal_error",
@@ -175,6 +183,11 @@ impl IntoResponse for AppError {
             },
         };
         let mut response = (status, Json(body)).into_response();
+        if matches!(self, Self::Busy) {
+            response
+                .headers_mut()
+                .insert(header::RETRY_AFTER, HeaderValue::from_static("2"));
+        }
         if let Self::RateLimited { retry_after_secs } = self
             && let Ok(value) = HeaderValue::from_str(&retry_after_secs.to_string())
         {
