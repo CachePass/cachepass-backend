@@ -171,8 +171,8 @@ Internet ──443──► Caddy (TLS, HSTS) ──┬── /api/*  → api:80
 ```
 
 ```sh
-git clone <backend-repository-url> cachepass-backend
-git clone <webapp-repository-url> cachepass-webapp
+git clone https://github.com/CachePass/cachepass-backend.git
+git clone https://github.com/CachePass/cachepass-webapp.git
 cd cachepass-backend
 cp .env.example .env          # fill in every REQUIRED value
 chmod 600 .env
@@ -252,7 +252,9 @@ upgrade and redeploy the previous version.
 - Logging: method, path, status, latency and request id only — never bodies,
   headers, cookies, query strings or tokens.
 
-Report vulnerabilities privately (see the project's `docs/SECURITY.md`).
+Report vulnerabilities privately via a GitHub security advisory on
+[CachePass/cachepass-backend](https://github.com/CachePass/cachepass-backend/security/advisories/new)
+(see the project's `docs/SECURITY.md`).
 
 ## License
 
