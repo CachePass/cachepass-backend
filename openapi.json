@@ -2578,9 +2578,21 @@
         "description": "`PUT /vault/key-envelope` body.",
         "required": [
           "expected_revision",
-          "envelope"
+          "envelope",
+          "current_password"
         ],
         "properties": {
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "TOTP or recovery code, required when two-factor authentication is enabled."
+          },
+          "current_password": {
+            "type": "string",
+            "description": "Current ACCOUNT password. Replacing the envelope can make the vault\nunreadable, so it requires re-authentication like account deletion."
+          },
           "envelope": {
             "$ref": "#/components/schemas/KeyEnvelopeInput",
             "description": "Replacement envelope (same vault key, new KEK)."

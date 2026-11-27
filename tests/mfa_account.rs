@@ -255,3 +255,103 @@ fn committed_openapi_document_is_up_to_date() {
         "openapi.json is stale: run `cargo run --quiet -- openapi > openapi.json`"
     );
 }
+
+#[sqlx::test(migrator = "cachepass_backend::infrastructure::db::MIGRATOR")]
+async fn concurrent_mfa_guesses_cannot_exceed_the_attempt_cap(pool: PgPool) {
+    let state = state_with(pool, |c| c.rate_limit_enabled = false);
+    let mut c = signed_in(&state, "race@example.com").await;
+    enable_mfa(&mut c).await;
+
+    let mut login = Client::new(&state).await;
+    let res = login
+        .post(
+            "/api/v1/auth/login",
+            json!({ "email": "race@example.com", "password": PASSWORD }),
+        )
+        .await;
+    assert_eq!(res.body["status"], "mfa_required");
+    let pending = login.jar.get("cachepass_session").cloned().unwrap();
+
+    // 20 clients guess in parallel using the same pending session.
+    let mut tasks = tokio::task::JoinSet::new();
+    for i in 0..20 {
+        let mut guesser = Client::new(&state).await;
+        guesser.jar.insert("cachepass_session".into(), pending.clone());
+        tasks.spawn(async move {
+            guesser
+                .post(
+                    "/api/v1/auth/login/mfa",
+                    json!({ "code": format!("{:06}", 100_000 + i) }),
+                )
+                .await
+                .status
+        });
+    }
+    let mut graded = 0;
+    while let Some(status) = tasks.join_next().await {
+        if status.unwrap() == StatusCode::UNAUTHORIZED {
+            graded += 1;
+        }
+    }
+    assert_eq!(graded, 20, "every guess is rejected");
+    let (attempts,): (Option<i32>,) =
+        sqlx::query_as("SELECT (SELECT mfa_attempts FROM sessions WHERE state = 'mfa_pending')")
+            .fetch_one(&state.db)
+            .await
+            .unwrap();
+    assert!(
+        attempts.is_none(),
+        "pending session is destroyed once the cap is reached"
+    );
+    let (failed,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM audit_logs WHERE event = 'login_mfa_failed'")
+        .fetch_one(&state.db)
+        .await
+        .unwrap();
+    assert!(failed <= 5, "at most 5 codes were actually checked, got {failed}");
+}
+
+#[sqlx::test(migrator = "cachepass_backend::infrastructure::db::MIGRATOR")]
+async fn mfa_attempts_are_limited_per_account_across_sessions(pool: PgPool) {
+    let state = state(pool);
+    let mut c = signed_in(&state, "peruser@example.com").await;
+    enable_mfa(&mut c).await;
+    let mut limited = false;
+    for round in 0..4 {
+        let mut login = Client::new(&state).await;
+        login.ip = [10, 9, round, 1];
+        login
+            .post(
+                "/api/v1/auth/login",
+                json!({ "email": "peruser@example.com", "password": PASSWORD }),
+            )
+            .await;
+        for _ in 0..4 {
+            let res = login.post("/api/v1/auth/login/mfa", json!({ "code": "000000" })).await;
+            if res.status == StatusCode::TOO_MANY_REQUESTS {
+                limited = true;
+            }
+        }
+    }
+    assert!(
+        limited,
+        "per-account MFA limit applies even from different IPs and sessions"
+    );
+}
+
+#[sqlx::test(migrator = "cachepass_backend::infrastructure::db::MIGRATOR")]
+async fn key_envelope_change_requires_mfa_when_enabled(pool: PgPool) {
+    let state = state(pool);
+    let mut c = signed_in(&state, "envmfa@example.com").await;
+    let (secret, _) = enable_mfa(&mut c).await;
+    let body = |code: Option<String>| json!({ "expected_revision": 1, "envelope": key_envelope(), "current_password": PASSWORD, "code": code });
+    assert_eq!(
+        c.put("/api/v1/vault/key-envelope", body(None)).await.status,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    assert_eq!(
+        c.put("/api/v1/vault/key-envelope", body(Some(code_at(&secret, 0))))
+            .await
+            .status,
+        StatusCode::OK
+    );
+}

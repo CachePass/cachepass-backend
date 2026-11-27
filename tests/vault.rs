@@ -323,7 +323,7 @@ async fn key_envelope_update_with_concurrency(pool: PgPool) {
     let ok = c
         .put(
             "/api/v1/vault/key-envelope",
-            json!({ "expected_revision": 1, "envelope": env }),
+            json!({ "expected_revision": 1, "envelope": env, "current_password": PASSWORD }),
         )
         .await;
     assert_eq!(ok.status, StatusCode::OK, "{:?}", ok.body);
@@ -332,7 +332,7 @@ async fn key_envelope_update_with_concurrency(pool: PgPool) {
     let stale = c
         .put(
             "/api/v1/vault/key-envelope",
-            json!({ "expected_revision": 1, "envelope": key_envelope() }),
+            json!({ "expected_revision": 1, "envelope": key_envelope(), "current_password": PASSWORD }),
         )
         .await;
     assert_eq!(stale.code(), "revision_conflict");
@@ -343,7 +343,7 @@ async fn key_envelope_update_with_concurrency(pool: PgPool) {
     let res = c
         .put(
             "/api/v1/vault/key-envelope",
-            json!({ "expected_revision": 2, "envelope": weak }),
+            json!({ "expected_revision": 2, "envelope": weak, "current_password": PASSWORD }),
         )
         .await;
     assert_eq!(res.status, StatusCode::UNPROCESSABLE_ENTITY);
@@ -369,4 +369,30 @@ async fn maintenance_purges_old_trash_with_tombstones(pool: PgPool) {
     );
     let delta = c.get(&format!("/api/v1/vault/sync?since={before}")).await;
     assert_eq!(delta.body["tombstones"][0]["id"], id.to_string());
+}
+
+#[sqlx::test(migrator = "cachepass_backend::infrastructure::db::MIGRATOR")]
+async fn replacing_the_key_envelope_requires_the_account_password(pool: PgPool) {
+    let state = state(pool);
+    let mut c = signed_in(&state, "reauth@example.com").await;
+    let body =
+        |password: &str| json!({ "expected_revision": 1, "envelope": key_envelope(), "current_password": password });
+    let res = c.put("/api/v1/vault/key-envelope", body("not the password")).await;
+    assert_eq!(res.status, StatusCode::UNAUTHORIZED);
+    let res = c
+        .put(
+            "/api/v1/vault/key-envelope",
+            json!({ "expected_revision": 1, "envelope": key_envelope() }),
+        )
+        .await;
+    assert_eq!(res.status, StatusCode::BAD_REQUEST, "password field is mandatory");
+    assert_eq!(
+        c.get("/api/v1/vault/key-envelope").await.body["revision"],
+        1,
+        "envelope untouched"
+    );
+    assert_eq!(
+        c.put("/api/v1/vault/key-envelope", body(PASSWORD)).await.status,
+        StatusCode::OK
+    );
 }

@@ -72,7 +72,7 @@ Utoipa:
 |---|---|
 | Auth | `GET auth/csrf` · `POST auth/register` · `POST auth/login` · `POST auth/login/mfa` · `POST auth/logout` · `POST auth/logout-all` · `POST auth/verify-email` · `POST auth/resend-verification` · `POST auth/forgot-password` · `POST auth/reset-password` · `POST auth/change-password` · `GET auth/me` |
 | MFA | `POST auth/mfa/totp/setup` · `POST auth/mfa/totp/enable` · `POST auth/mfa/totp/disable` · `POST auth/mfa/recovery-codes` |
-| Vault | `GET vault` · `GET vault/key-envelope` · `PUT vault/key-envelope` · `GET vault/sync[?since=n]` |
+| Vault | `GET vault` · `GET vault/key-envelope` · `PUT vault/key-envelope` (requires `current_password` and, with 2FA, `code`) · `GET vault/sync[?since=n]` |
 | Items | `GET vault/items` · `POST vault/items` · `GET/PUT vault/items/{id}` · `DELETE vault/items/{id}?revision=n[&permanent=true]` · `POST vault/items/{id}/restore` |
 | Folders | `GET folders` · `POST folders` · `PUT folders/{id}` · `DELETE folders/{id}?revision=n` |
 | Sessions / devices | `GET sessions` · `DELETE sessions/{id}` · `GET devices` · `DELETE devices/{id}` |
@@ -151,6 +151,7 @@ are never logged.
 | `CACHEPASS_SESSION_IDLE_MINUTES` | `30` | Idle session expiry |
 | `CACHEPASS_SESSION_ABSOLUTE_HOURS` | `168` | Absolute session lifetime |
 | `CACHEPASS_ARGON2_MEMORY_KIB` / `_ITERATIONS` / `_PARALLELISM` | `19456` / `2` / `1` | Account password hashing (OWASP minimums enforced) |
+| `CACHEPASS_ARGON2_MAX_CONCURRENT` | `4` | Maximum simultaneous Argon2 computations (bounds memory; excess requests wait up to 5 s, then get `503 server_busy`) |
 | `CACHEPASS_RATE_LIMIT_ENABLED` | `true` | In-process rate limits on auth endpoints |
 | `CACHEPASS_TRASH_RETENTION_DAYS` | `30` | Trashed items are purged after this |
 | `CACHEPASS_AUDIT_RETENTION_DAYS` | `180` | Audit log retention |
@@ -236,12 +237,18 @@ upgrade and redeploy the previous version.
   random, stored as SHA-256 hashes. Constant-time comparisons for CSRF and codes.
 - Enumeration resistance: identical responses for register / forgot / resend;
   dummy Argon2 verification for unknown emails; emails sent asynchronously.
-- Rate limits (per IP and per email): login, registration, email sending, token
-  redemption, MFA, password re-verification. In-process; single instance only.
+- Rate limits (per IP — IPv6 per /64 — and per email/account): login, registration,
+  email sending, token redemption, MFA, password re-verification. In-process; single instance only.
+- Argon2 work is bounded by a semaphore (`CACHEPASS_ARGON2_MAX_CONCURRENT`), so floods
+  of login/register/reset requests cannot exhaust memory; reset tokens are checked
+  before hashing.
+- Replacing the vault key envelope (master password change) requires the account
+  password and, if enabled, a 2FA code — it is as destructive as account deletion.
 - Sessions: idle 30 min / absolute 7 days, rotated on MFA completion and password
   change; password change revokes other sessions; reset revokes all.
 - MFA: TOTP (RFC 6238) with ±1 step and replay protection, 10 single-use recovery
-  codes, 5 attempts per pending login.
+  codes, 5 attempts per pending login (reserved atomically, so parallel guesses
+  cannot exceed the cap) and 10 per account per 15 minutes.
 - Logging: method, path, status, latency and request id only — never bodies,
   headers, cookies, query strings or tokens.
 

@@ -5,8 +5,8 @@ use cachepass_envelope::EnvelopeKind;
 use uuid::Uuid;
 
 use super::dto::{
-    FolderDto, ItemDto, ItemPage, ItemState, KdfDto, KeyEnvelopeDto, KeyEnvelopeInput, SyncResponse, TombstoneDto,
-    TombstoneKind, VaultDto,
+    FolderDto, ItemDto, ItemPage, ItemState, KdfDto, KeyEnvelopeDto, SyncResponse, TombstoneDto, TombstoneKind,
+    UpdateKeyEnvelopeRequest, VaultDto,
 };
 use super::repository::{self as repo, ItemOp, ObjectRow};
 use crate::application::AppState;
@@ -15,6 +15,7 @@ use crate::errors::{AppError, AppResult};
 use crate::middleware::auth::AuthSession;
 use crate::middleware::client::ClientInfo;
 use crate::modules::audit::{self, events};
+use crate::modules::auth::service as auth_service;
 
 fn item_dto(row: ObjectRow) -> ItemDto {
     ItemDto {
@@ -85,12 +86,13 @@ pub async fn key_envelope(state: &AppState, auth: &AuthSession) -> AppResult<Key
 pub async fn update_key_envelope(
     state: &AppState,
     auth: &AuthSession,
-    expected: i64,
-    envelope: &KeyEnvelopeInput,
+    req: &UpdateKeyEnvelopeRequest,
     client: &ClientInfo,
 ) -> AppResult<KeyEnvelopeDto> {
-    let expected = expected_revision("expected_revision", expected)?;
-    let valid = envelope.validate()?;
+    let expected = expected_revision("expected_revision", req.expected_revision)?;
+    let valid = req.envelope.validate()?;
+    auth_service::require_password(state, auth.user_id, &req.current_password).await?;
+    auth_service::require_mfa_if_enabled(state, auth.user_id, req.code.as_deref(), client).await?;
     let mut tx = state.db.begin().await?;
     if repo::update_key_envelope(&mut tx, auth.vault_id, expected, &valid)
         .await?

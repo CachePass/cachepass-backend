@@ -40,9 +40,7 @@ pub async fn put_key_envelope(
     client: ClientInfo,
     JsonBody(req): JsonBody<UpdateKeyEnvelopeRequest>,
 ) -> AppResult<Json<KeyEnvelopeDto>> {
-    Ok(Json(
-        service::update_key_envelope(&state, &auth, req.expected_revision, &req.envelope, &client).await?,
-    ))
+    Ok(Json(service::update_key_envelope(&state, &auth, &req, &client).await?))
 }
 
 /// Full or incremental sync.

@@ -102,6 +102,11 @@ pub struct UpdateKeyEnvelopeRequest {
     pub expected_revision: i64,
     /// Replacement envelope (same vault key, new KEK).
     pub envelope: KeyEnvelopeInput,
+    /// Current ACCOUNT password. Replacing the envelope can make the vault
+    /// unreadable, so it requires re-authentication like account deletion.
+    pub current_password: String,
+    /// TOTP or recovery code, required when two-factor authentication is enabled.
+    pub code: Option<String>,
 }
 
 /// Vault metadata.
